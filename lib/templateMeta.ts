@@ -12,7 +12,7 @@ export type TemplateMeta = {
 };
 
 export const TEMPLATES: TemplateMeta[] = [
-  { id: "mystyle", name: "Your CV's style", description: "Colours, sizes and layout read from your uploaded CV", category: "Professional", defaultAccent: "#1e3a8a", photo: true, fromUpload: true },
+  { id: "mystyle", name: "My style", description: "Your own design — read from your uploaded CV or built in the style editor", category: "Professional", defaultAccent: "#1e3a8a", photo: true, fromUpload: true },
   { id: "classic", name: "Classic", description: "Timeless single column with serif headings", category: "Professional", defaultAccent: "#1f2937", photo: false },
   { id: "modern", name: "Modern", description: "Coloured sidebar with skills and contact", category: "Modern", defaultAccent: "#2563eb", photo: true },
   { id: "minimal", name: "Minimal", description: "Plenty of white space, quiet typography", category: "Simple", defaultAccent: "#111827", photo: false },

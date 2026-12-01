@@ -7,6 +7,8 @@ export type RGB = [number, number, number];
 export type Area = {
   key: string; page: number; x: number; y: number; w: number; h: number; size: number;
   font: "sans" | "serif" | "mono"; bold: boolean; italic: boolean; color: RGB; bg: RGB; original: string;
+  /** Font name as embedded in the PDF (e.g. "ABCDEF+Garamond-Bold"); only used to read the design. */
+  fontName?: string;
 };
 
 type PdfjsModule = typeof import("pdfjs-dist");
@@ -83,7 +85,7 @@ export async function readPage(pdf: import("pdfjs-dist").PDFDocumentProxy, n: nu
       : /times|serif|georgia|garamond|cambria|roman|book|minion|palatino/i.test(real) && !/sans/i.test(real)
         ? "serif"
         : family === "serif" && !real ? "serif" : "sans";
-    return { font, bold: /bold|black|heavy|semibold|demi/i.test(real), italic: /italic|oblique/i.test(real) };
+    return { font, real, bold: /bold|black|heavy|semibold|demi/i.test(real), italic: /italic|oblique/i.test(real) };
   };
 
   const toView = (x: number, y: number) => viewport.convertToViewportPoint(x, y) as [number, number];
@@ -102,10 +104,10 @@ export async function readPage(pdf: import("pdfjs-dist").PDFDocumentProxy, n: nu
     const first = g[0];
     const last = g[g.length - 1];
     const w = last.x + last.w - first.x;
-    const { font, bold, italic } = fontInfo(first.fontName);
+    const { font, real, bold, italic } = fontInfo(first.fontName);
     const [vx, vy] = toView(first.x, first.y);
     const { bg, color } = sampleColors(ctx, dpr, vx, vy - size * scale * 0.92, w * scale, size * scale * 1.2);
-    areas.push({ key: `${n}:${i}`, page: n, x: first.x, y: first.y, w, h: size, size, font, bold, italic, color, bg, original: text });
+    areas.push({ key: `${n}:${i}`, page: n, x: first.x, y: first.y, w, h: size, size, font, bold, italic, color, bg, original: text, fontName: real });
   });
 
   return { page: n, width: viewport.width, height: viewport.height, scale, canvas, areas, toView };

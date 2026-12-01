@@ -8,6 +8,8 @@ import ListSection from "./ListSection";
 import PhotoInput from "./PhotoInput";
 import SourcePanel from "./SourcePanel";
 import CustomSections from "./CustomSections";
+import StyleEditor from "./StyleEditor";
+import { DEFAULT_DESIGN } from "../cv/styleTemplate";
 import { analyzeDocxDesign, analyzePdfDesign } from "../original/analyzeDesign";
 import { ACCENTS, TEMPLATES, getTemplateMeta } from "@/lib/templateMeta";
 import type {
@@ -128,7 +130,7 @@ export default function Editor({ initial, original = null }: { initial: ResumeRe
         const res = await fetch(`/api/resumes/${initial.id}/original/edits`);
         design = analyzeDocxDesign((await res.json()).paragraphs ?? []);
       }
-      change({ data: { ...latest.current.data, design }, template: "mystyle", accent: design.heading });
+      change({ data: { ...latest.current.data, design, designOriginal: design }, template: "mystyle", accent: design.heading });
       setDesignState("done");
     } catch (e) {
       console.error(e);
@@ -142,6 +144,15 @@ export default function Editor({ initial, original = null }: { initial: ResumeRe
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoDesign]);
+
+  /** Colour swatches: in "My style" they also recolour the style's headings (and their line, if it matched). */
+  function setAccent(c: string) {
+    const design = latest.current.data.design;
+    if (doc.template === "mystyle" && design) {
+      const rule = design.headingRule && design.headingRule.color === design.heading ? { ...design.headingRule, color: c } : design.headingRule;
+      change({ accent: c, data: { ...latest.current.data, design: { ...design, heading: c, headingRule: rule } } });
+    } else change({ accent: c });
+  }
 
   async function downloadPdf() {
     const w = window.open("about:blank", "_blank");
@@ -407,7 +418,7 @@ export default function Editor({ initial, original = null }: { initial: ResumeRe
                     <div className="text-sm font-semibold text-indigo-900">🎨 Your uploaded CV&apos;s design</div>
                     <p className="mt-1 text-xs text-indigo-800">
                       {d.design
-                        ? "We read the colours, text sizes, header, sidebar, heading lines and layout from your file. “Your CV’s style” uses them — add sections or switch templates anytime."
+                        ? "We read the fonts, colours, text sizes, header, sidebar, heading lines and layout from your file. The “My style” template uses them — fine-tune everything below, add sections, or switch templates anytime."
                         : "Read the colours, text sizes, shapes, lines and layout from your uploaded file and use them as a template."}
                     </p>
                     <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -433,6 +444,33 @@ export default function Editor({ initial, original = null }: { initial: ResumeRe
                     )}
                   </div>
                 )}
+                {!(original === "pdf" || original === "docx") && !d.design && (
+                  <div className="rounded-xl border border-slate-200 bg-white p-4">
+                    <div className="text-sm font-semibold text-slate-800">🎨 Design your own style</div>
+                    <p className="mt-1 text-xs text-slate-500">Pick fonts, colours, sizes, header band, sidebar and section layout yourself.</p>
+                    <button
+                      onClick={() => {
+                        const design = { ...DEFAULT_DESIGN, heading: doc.accent, headingRule: { color: doc.accent, thickness: 2 } };
+                        change({ data: { ...d, design }, template: "mystyle" });
+                      }}
+                      className="btn-primary mt-3 px-3 py-1.5 text-xs"
+                    >
+                      Start my own style
+                    </button>
+                  </div>
+                )}
+                {d.design && doc.template === "mystyle" && (
+                  <StyleEditor
+                    design={d.design}
+                    original={d.designOriginal}
+                    onChange={(design, accent) => change({ data: { ...latest.current.data, design }, ...(accent ? { accent } : {}) })}
+                  />
+                )}
+                {d.design && doc.template !== "mystyle" && !(original === "pdf" || original === "docx") && (
+                  <button onClick={() => change({ template: "mystyle", accent: d.design!.heading })} className="btn-ghost w-full text-xs ring-1 ring-slate-200">
+                    🎨 Back to my own style
+                  </button>
+                )}
                 <div>
                   <div className="label">Colour</div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -440,13 +478,13 @@ export default function Editor({ initial, original = null }: { initial: ResumeRe
                       <button
                         key={c}
                         aria-label={`Colour ${c}`}
-                        onClick={() => change({ accent: c })}
+                        onClick={() => setAccent(c)}
                         className={`h-8 w-8 rounded-full ring-offset-2 transition ${doc.accent.toLowerCase() === c ? "ring-2 ring-slate-900" : "hover:scale-110"}`}
                         style={{ background: c }}
                       />
                     ))}
                     <label className="relative h-8 w-8 cursor-pointer overflow-hidden rounded-full border-2 border-dashed border-slate-300" title="Custom colour">
-                      <input type="color" value={doc.accent} onChange={(e) => change({ accent: e.target.value })} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+                      <input type="color" value={doc.accent} onChange={(e) => setAccent(e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
                       <span className="grid h-full w-full place-items-center text-xs text-slate-400">+</span>
                     </label>
                   </div>

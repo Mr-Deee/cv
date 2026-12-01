@@ -65,6 +65,14 @@ export type DesignProfile = {
   contactIn: "header" | "sidebar" | "top";
   sideSections: string[]; // section keys shown in the sidebar
   order: string[]; // section keys in the main column, in order
+  // Fine-tuning from the style editor (optional so older saved designs keep working).
+  fontFamily?: string; // FONT_CHOICES id for body text
+  headingFamily?: string; // FONT_CHOICES id for name and headings
+  headingSpacing?: number; // letter spacing of headings, px
+  nameSpacing?: number; // letter spacing of the name, px
+  sectionGap?: number; // space between sections, px
+  lineHeight?: number; // body line height
+  photoShape?: "circle" | "rounded" | "square";
 };
 
 export type ResumeData = {
@@ -82,6 +90,8 @@ export type ResumeData = {
   source: string;
   custom: CustomSection[];
   design: DesignProfile | null;
+  /** The design as first read from the upload, so the style editor can reset to it. */
+  designOriginal: DesignProfile | null;
 };
 
 export type ResumeRecord = {
@@ -123,6 +133,7 @@ export const emptyResume = (): ResumeData => ({
   source: "",
   custom: [],
   design: null,
+  designOriginal: null,
 });
 
 /** Fills in any missing keys so older saved CVs keep working as the model grows. */
@@ -147,6 +158,7 @@ export function normalizeResume(input: unknown): ResumeData {
       .filter((c) => c && typeof c === "object")
       .map((c) => ({ id: String(c.id || uid()), title: String(c.title ?? ""), items: arr<CustomItem>(c.items) })),
     design: d.design && typeof d.design === "object" ? (d.design as DesignProfile) : null,
+    designOriginal: d.designOriginal && typeof d.designOriginal === "object" ? (d.designOriginal as DesignProfile) : null,
   };
 }
 
@@ -257,4 +269,5 @@ export const sampleResume: ResumeData = {
   source: "",
   custom: [],
   design: null,
+  designOriginal: null,
 };

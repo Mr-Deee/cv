@@ -3,6 +3,7 @@
 import type { DesignProfile } from "@/lib/types";
 import { DEFAULT_DESIGN } from "@/components/cv/styleTemplate";
 import { loadPdfjs, readPage, type RGB } from "./pdfAreas";
+import { matchFont } from "@/lib/fonts";
 
 /**
  * Reads the design of an uploaded CV: page/header/sidebar colours and sizes, heading style and underline,
@@ -146,7 +147,7 @@ export async function analyzePdfDesign(url: string): Promise<DesignProfile> {
   const areas = p.areas.map((a) => {
     const [vx, vy] = p.toView(a.x, a.y);
     const size = a.size * p.scale;
-    return { text: a.original, x: vx, top: vy - size * 0.92, base: vy, w: a.w * p.scale, size, bold: a.bold, font: a.font, color: hex01(a.color), len: a.original.length };
+    return { text: a.original, x: vx, top: vy - size * 0.92, base: vy, w: a.w * p.scale, size, bold: a.bold, font: a.font, fontName: a.fontName ?? "", color: hex01(a.color), len: a.original.length };
   });
   if (!areas.length) throw new Error("No text found in this PDF");
 
@@ -226,10 +227,16 @@ export async function analyzePdfDesign(url: string): Promise<DesignProfile> {
   const regionCenter = header || !sidebar ? (mainX0 + mainX1) / 2 : sidebar.side === "left" ? (sidebar.width + pw) / 2 : (pw - sidebar.width) / 2;
   const nameAlign = Math.abs(nameA.x + nameA.w / 2 - regionCenter) < 30 ? "center" : "left";
   const font = mode(areas.map((a) => ({ v: a.font, w: a.len }))) ?? "sans";
+  // Closest named fonts for body text and for the name/headings.
+  const bodyFontName = mode(bodyAreas.map((a) => ({ v: a.fontName, w: a.len }))) ?? "";
+  const headFontName = mode([nameA, ...hPool].map((a) => ({ v: a.fontName, w: 1 }))) ?? bodyFontName;
+  const headKind = (hPool[0] ?? nameA).font;
 
   return {
     source: "pdf",
     font,
+    fontFamily: matchFont(bodyFontName, font),
+    headingFamily: matchFont(headFontName, headKind),
     pageBg: hex(pageBg),
     text,
     muted,

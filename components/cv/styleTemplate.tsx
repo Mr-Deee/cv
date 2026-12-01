@@ -2,7 +2,8 @@
 // (colours, font, text sizes, header band, sidebar, heading lines and section placement).
 import React from "react";
 import type { DesignProfile } from "@/lib/types";
-import { Blocks, FONTS, Page, Photo, Stack, contactList, has, type TemplateProps } from "./shared";
+import { Blocks, Page, Photo, Stack, contactList, has, type TemplateProps } from "./shared";
+import { fontStack } from "@/lib/fonts";
 
 export const DEFAULT_DESIGN: DesignProfile = {
   source: "pdf",
@@ -28,7 +29,6 @@ export const DEFAULT_DESIGN: DesignProfile = {
 };
 
 const ALL = ["summary", "experience", "education", "skills", "projects", "certifications", "languages", "custom", "interests", "references"];
-const FONT = { sans: FONTS.sans, serif: FONTS.serif, mono: FONTS.mono };
 
 function lum(hex: string) {
   const n = parseInt(hex.replace("#", "").padEnd(6, "0").slice(0, 6), 16);
@@ -40,6 +40,11 @@ export default function StyleMatch({ data: d, accent }: TemplateProps) {
   // The colour picker drives the heading colour, so users can still recolour their own style.
   const headingColor = accent || s.heading;
   const name = d.personal.fullName || "Your Name";
+  const bodyFont = fontStack(s.fontFamily, s.font);
+  const headFont = fontStack(s.headingFamily ?? s.fontFamily, s.font);
+  const hSpacing = s.headingSpacing ?? (s.headingUpper ? 1 : 0);
+  const gap = s.sectionGap ?? 16;
+  const photoRadius = s.photoShape === "square" ? 0 : s.photoShape === "rounded" ? 12 : "50%";
 
   const mkH = (color: string, rule: DesignProfile["headingRule"], size = s.sizes.heading) =>
     function H({ children }: { children: React.ReactNode }) {
@@ -47,11 +52,12 @@ export default function StyleMatch({ data: d, accent }: TemplateProps) {
         <h2
           style={{
             fontSize: size,
+            fontFamily: headFont,
             fontWeight: s.headingBold ? 700 : 500,
             color,
             margin: 0,
             textTransform: s.headingUpper ? "uppercase" : "none",
-            letterSpacing: s.headingUpper ? 1 : 0,
+            letterSpacing: hSpacing,
             paddingBottom: rule ? 3 : 0,
             borderBottom: rule ? `${rule.thickness}px solid ${rule.color === s.heading ? color : rule.color}` : undefined,
           }}
@@ -105,9 +111,9 @@ export default function StyleMatch({ data: d, accent }: TemplateProps) {
 
   const head = (onBand: boolean) => (
     <div style={{ display: "flex", alignItems: "center", gap: 20, justifyContent: s.nameAlign === "center" ? "center" : "flex-start", textAlign: s.nameAlign }}>
-      {d.personal.photo && <Photo src={d.personal.photo} size={Math.round(s.sizes.name * 2.6)} border={onBand ? "3px solid rgba(255,255,255,.6)" : undefined} />}
+      {d.personal.photo && <Photo src={d.personal.photo} size={Math.round(s.sizes.name * 2.6)} radius={photoRadius} border={onBand ? "3px solid rgba(255,255,255,.6)" : undefined} />}
       <div>
-        <h1 style={{ margin: 0, fontSize: s.sizes.name, fontWeight: s.nameBold ? 700 : 400, color: s.nameColor, lineHeight: 1.1 }}>{name}</h1>
+        <h1 style={{ margin: 0, fontFamily: headFont, fontSize: s.sizes.name, fontWeight: s.nameBold ? 700 : 400, color: s.nameColor, lineHeight: 1.1, letterSpacing: s.nameSpacing ?? 0 }}>{name}</h1>
         {d.personal.jobTitle && <div style={{ fontSize: s.sizes.title, color: s.titleColor, marginTop: 4 }}>{d.personal.jobTitle}</div>}
         {s.contactIn !== "sidebar" && contactLine(onBand ? s.titleColor : s.muted)}
       </div>
@@ -115,7 +121,7 @@ export default function StyleMatch({ data: d, accent }: TemplateProps) {
   );
 
   const sideContent = sb && (
-    <Stack gap={18}>
+    <Stack gap={Math.max(10, gap + 2)}>
       {s.contactIn === "sidebar" && contacts.length > 0 && (
         <section>
           <SideH>Contact</SideH>
@@ -125,7 +131,7 @@ export default function StyleMatch({ data: d, accent }: TemplateProps) {
       {sideKeys.map((k) => block(side, k, true))}
     </Stack>
   );
-  const mainContent = <Stack gap={16}>{mainKeys.map((k) => block(main, k, false))}</Stack>;
+  const mainContent = <Stack gap={gap}>{mainKeys.map((k) => block(main, k, false))}</Stack>;
 
   const headerEl = s.header ? (
     <header style={{ background: s.header.color, minHeight: s.header.height, padding: "28px 40px", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: s.nameAlign === "center" ? "center" : "flex-start" }}>
@@ -140,7 +146,7 @@ export default function StyleMatch({ data: d, accent }: TemplateProps) {
   );
 
   return (
-    <Page font={FONT[s.font]} style={{ background: s.pageBg, color: s.text, fontSize: s.sizes.body }}>
+    <Page font={bodyFont} style={{ background: s.pageBg, color: s.text, fontSize: s.sizes.body, lineHeight: s.lineHeight ?? 1.45 }}>
       {sb?.full ? (
         <div style={{ display: "flex", flexDirection: sb.side === "left" ? "row" : "row-reverse", minHeight: 1123 }}>
           {sideEl}
