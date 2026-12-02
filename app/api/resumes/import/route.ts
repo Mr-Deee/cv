@@ -2,6 +2,7 @@ import { createResume } from "@/lib/db";
 import { authed, error, json } from "@/lib/api";
 import { MAX_UPLOAD_BYTES, aiEnabled, aiParse, detectKind, extractText, heuristicParse } from "@/lib/cvImport";
 import { saveOriginal } from "@/lib/originals";
+import { fixResume } from "@/lib/fixFields";
 import { DEFAULT_TEMPLATE, TEMPLATE_IDS, getTemplateMeta } from "@/lib/templateMeta";
 import type { ResumeData } from "@/lib/types";
 
@@ -57,6 +58,7 @@ export async function POST(req: Request) {
     data = heuristicParse(text);
   }
 
+  data = fixResume(data).data; // safety net for fields the wrong way round
   data.source = text;
 
   const requested = form?.get("template");

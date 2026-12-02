@@ -231,11 +231,16 @@ export default function SourcePanel({
   data,
   onChange,
   onJump,
+  onReparse,
 }: {
   data: ResumeData;
   onChange: (d: ResumeData) => void;
   onJump: (section: string) => void;
+  /** Re-reads the uploaded file with the current reader (replaces the content). */
+  onReparse?: () => Promise<string | null>;
 }) {
+  const [reparsing, setReparsing] = useState(false);
+  const [reparseError, setReparseError] = useState("");
   const [onlyUnused, setOnlyUnused] = useState(false);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [toast, setToast] = useState<{ text: string; section: string } | null>(null);
@@ -286,7 +291,24 @@ export default function SourcePanel({
   return (
     <div className="space-y-4">
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="text-sm font-semibold text-slate-800">What we found in your CV</div>
+        <div className="flex items-start justify-between gap-2">
+          <div className="text-sm font-semibold text-slate-800">What we found in your CV</div>
+          {onReparse && (
+            <button
+              disabled={reparsing}
+              onClick={async () => {
+                if (!confirm("Read your uploaded file again with the improved reader?\n\nThis replaces the CV's content (job titles, employers, dates, bullets, education, referees…) with a fresh reading. Your photo, style and your own added sections are kept.")) return;
+                setReparsing(true);
+                setReparseError((await onReparse()) ?? "");
+                setReparsing(false);
+              }}
+              className="shrink-0 rounded-md px-2 py-1 text-xs font-semibold text-indigo-600 ring-1 ring-indigo-200 hover:bg-indigo-50 disabled:opacity-50"
+            >
+              {reparsing ? "Reading…" : "↻ Re-read my file"}
+            </button>
+          )}
+        </div>
+        {reparseError && <p className="mt-1 text-xs text-red-600">{reparseError}</p>}
         <p className="mt-0.5 text-xs text-slate-500">Click a section to edit it.</p>
         <div className="mt-3 flex flex-wrap gap-1.5">
           {counts.map(([sec, n]) => (

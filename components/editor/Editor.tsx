@@ -9,6 +9,7 @@ import PhotoInput from "./PhotoInput";
 import SourcePanel from "./SourcePanel";
 import CustomSections from "./CustomSections";
 import StyleEditor from "./StyleEditor";
+import { fixResume } from "@/lib/fixFields";
 import { DEFAULT_DESIGN } from "../cv/styleTemplate";
 import { analyzeDocxDesign, analyzePdfDesign } from "../original/analyzeDesign";
 import { ACCENTS, TEMPLATES, getTemplateMeta } from "@/lib/templateMeta";
@@ -50,6 +51,9 @@ export default function Editor({ initial, original = null }: { initial: ResumeRe
   const [rightView, setRightView] = useState<"design" | "original">("design");
   const [designState, setDesignState] = useState<"idle" | "reading" | "done" | "error">("idle");
   const [autoDesign, setAutoDesign] = useState(false);
+  const [fixNote, setFixNote] = useState<string[] | null>(null);
+  const [fixUndo, setFixUndo] = useState<ResumeData | null>(null);
+  const [autoFix, setAutoFix] = useState(true);
   useEffect(() => {
     const url = new URL(window.location.href);
     const m = url.searchParams.get("imported");
@@ -154,6 +158,20 @@ export default function Editor({ initial, original = null }: { initial: ResumeRe
     } else change({ accent: c });
   }
 
+  // When a CV opens, fix fields that are the wrong way round (e.g. employer in "Job title") right away.
+  useEffect(() => {
+    if (!autoFix) return;
+    setAutoFix(false);
+    const before = latest.current.data;
+    const { data: fixed, changes } = fixResume(before);
+    if (changes.length) {
+      change({ data: fixed });
+      setFixUndo(before);
+      setFixNote(changes);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoFix]);
+
   async function downloadPdf() {
     const w = window.open("about:blank", "_blank");
     if (timer.current) clearTimeout(timer.current);
@@ -208,6 +226,7 @@ export default function Editor({ initial, original = null }: { initial: ResumeRe
         addLabel="Add job"
         itemTitle={(e) => [e.jobTitle, e.company].filter(Boolean).join(" at ")}
         blank={() => ({ jobTitle: "", company: "", location: "", startDate: "", endDate: "", current: false, description: "" })}
+        actions={[{ label: "⇄ Swap job title and employer", run: (e) => ({ jobTitle: e.company, company: e.jobTitle }) }]}
         fields={[
           { key: "jobTitle", label: "Job title" },
           { key: "company", label: "Employer" },
@@ -226,6 +245,7 @@ export default function Editor({ initial, original = null }: { initial: ResumeRe
         addLabel="Add education"
         itemTitle={(e) => [e.degree, e.school].filter(Boolean).join(" — ")}
         blank={() => ({ degree: "", school: "", location: "", startDate: "", endDate: "", description: "" })}
+        actions={[{ label: "⇄ Swap degree and school", run: (e) => ({ degree: e.school, school: e.degree }) }]}
         fields={[
           { key: "degree", label: "Degree / qualification", full: true },
           { key: "school", label: "School" },
@@ -295,8 +315,13 @@ export default function Editor({ initial, original = null }: { initial: ResumeRe
         items={d.references}
         onChange={(v) => setData("references", v)}
         addLabel="Add reference"
-        itemTitle={(r) => r.name}
+        itemTitle={(r) => [r.name, r.company].filter(Boolean).join(" — ")}
         blank={() => ({ name: "", position: "", company: "", contact: "" })}
+        actions={[
+          { label: "⇄ Swap name and organisation", run: (r) => ({ name: r.company, company: r.name }) },
+          { label: "⇄ Swap position and organisation", run: (r) => ({ position: r.company, company: r.position }) },
+          { label: "⇄ Swap name and position", run: (r) => ({ name: r.position, position: r.name }) },
+        ]}
         fields={[
           { key: "name", label: "Name" },
           { key: "position", label: "Position" },
@@ -381,6 +406,15 @@ export default function Editor({ initial, original = null }: { initial: ResumeRe
               <SourcePanel
                 data={d}
                 onChange={(next) => change({ data: next })}
+                onReparse={async () => {
+                  if (timer.current) clearTimeout(timer.current);
+                  await persist();
+                  const res = await fetch(`/api/resumes/${initial.id}/reparse`, { method: "POST" });
+                  const body = await res.json().catch(() => ({}));
+                  if (!res.ok || !body.resume) return body.error ?? "Couldn't read the file again.";
+                  window.location.reload();
+                  return null;
+                }}
                 onJump={(sec) => {
                   setTab("content");
                   setOpenSection(sec);
@@ -388,6 +422,38 @@ export default function Editor({ initial, original = null }: { initial: ResumeRe
               />
             ) : tab === "content" ? (
               <div className="space-y-3">
+                <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
+                  <span className="flex-1 text-xs text-slate-500">Job title and employer (or referee details) the wrong way round?</span>
+                  <button
+                    onClick={() => {
+                      const { data: fixed, changes } = fixResume(latest.current.data);
+                      if (!changes.length) { setFixUndo(null); setFixNote(["Everything already looks right — nothing to change."]); return; }
+                      setFixUndo(latest.current.data);
+                      change({ data: fixed });
+                      setFixNote(changes);
+                    }}
+                    className="shrink-0 rounded-md px-2.5 py-1 text-xs font-semibold text-indigo-600 ring-1 ring-indigo-200 hover:bg-indigo-50"
+                  >
+                    ✨ Fix mixed-up fields
+                  </button>
+                </div>
+                {fixNote && (
+                  <div className="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                    {fixUndo && <div className="mb-1 font-semibold">Fixed fields that were the wrong way round:</div>}
+                    <div className="flex items-start justify-between gap-2">
+                      <ul className="space-y-0.5">{fixNote.map((c, i) => <li key={i}>✓ {c}</li>)}</ul>
+                      <button onClick={() => { setFixNote(null); setFixUndo(null); }} aria-label="Dismiss">✕</button>
+                    </div>
+                    {fixUndo && (
+                      <button
+                        onClick={() => { change({ data: fixUndo }); setFixUndo(null); setFixNote(null); }}
+                        className="mt-2 rounded-md bg-white px-2 py-1 font-semibold text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-100"
+                      >
+                        ↶ Undo these fixes
+                      </button>
+                    )}
+                  </div>
+                )}
                 {SECTIONS.map((s) => {
                   const isOpen = openSection === s.id;
                   const n = count(s.id);

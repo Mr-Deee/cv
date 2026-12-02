@@ -22,6 +22,7 @@ export default function ListSection<T extends { id: string }>({
   itemTitle,
   addLabel,
   defaultOpen = null,
+  actions = [],
 }: {
   items: T[];
   onChange: (items: T[]) => void;
@@ -31,6 +32,8 @@ export default function ListSection<T extends { id: string }>({
   addLabel: string;
   /** Item to show expanded when the list first appears. */
   defaultOpen?: string | null;
+  /** Extra buttons shown in an open item, e.g. "⇄ Swap job title and employer". */
+  actions?: { label: string; run: (item: T) => Partial<T> }[];
 }) {
   const [open, setOpen] = useState<string | null>(defaultOpen);
 
@@ -107,6 +110,15 @@ export default function ListSection<T extends { id: string }>({
                     </div>
                   );
                 })}
+                {actions.length > 0 && (
+                  <div className="col-span-2 flex flex-wrap gap-2 border-t border-slate-100 pt-2">
+                    {actions.map((a) => (
+                      <button key={a.label} onClick={() => update(item.id, a.run(item))} className="rounded-md px-2 py-1 text-xs font-semibold text-indigo-600 ring-1 ring-indigo-200 hover:bg-indigo-50">
+                        {a.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>
